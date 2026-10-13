@@ -11,7 +11,7 @@ function Layout({ children }) {
     <div className="app-shell">
       <header className="app-header">
         <Link to="/" className="logo">
-          Project Managopedia
+          mentor.com
         </Link>
         <nav className="nav-links" aria-label="Main">
           <NavLink to="/" end>
@@ -49,7 +49,7 @@ function HomePage() {
         <p className="hero-eyebrow">Academic projects, done right</p>
         <h1>Make your project your own</h1>
         <p className="hero-lead">
-          Project Managopedia helps you plan, track and complete your academic project with mentor
+          mentor.com helps you plan, track and complete your academic project with mentor
           support, Q&amp;A and phase-wise guidance—all in one calm workspace.
         </p>
         <div className="hero-actions">
@@ -241,7 +241,7 @@ function SignupPage() {
         email: email.trim(),
         password,
         role: 'student',
-        college: college.trim() || undefined,
+        college_name: college.trim() || undefined,
       })
       navigate('/dashboard', { replace: true })
     } catch (err) {
@@ -374,10 +374,10 @@ function DashboardPage() {
           <h2>Hi, {user.name?.split(' ')[0] || 'there'}</h2>
           <p className="dashboard-sub">Your project progress and recent activity.</p>
         </div>
-        {user.college ? (
+        {user.college_name ? (
           <div className="dashboard-badge">
             <span className="dashboard-badge-label">College</span>
-            <span className="dashboard-badge-value">{user.college}</span>
+            <span className="dashboard-badge-value">{user.college_name}</span>
           </div>
         ) : null}
       </div>
@@ -420,7 +420,7 @@ function DashboardPage() {
           {projects.map((p) => (
             <li key={p.project_id} className="project-card">
               <div className="project-card-top">
-                <span className="project-cat">{p.category || 'Project'}</span>
+                <span className="project-cat">{p.domain || 'Project'}</span>
                 <span className="project-id">#{p.project_id}</span>
               </div>
               <h4 className="project-title">{p.title}</h4>
