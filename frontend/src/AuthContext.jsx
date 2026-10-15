@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 
-const STORAGE_KEY = 'managopedia_user'
+const STORAGE_KEY = 'mentor_user'
 
 const AuthContext = createContext(null)
 
@@ -33,7 +33,7 @@ export function AuthProvider({ children }) {
       name: data.name,
       email: data.email,
       role: data.role,
-      college: data.college,
+      college_name: data.college_name,
     }
     setUser(next)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
