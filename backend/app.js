@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const { getPool } = require('./db');
+const { requireAuth, signToken } = require('./middleware/auth');
 
 const BCRYPT_ROUNDS = 10;
 
@@ -9,6 +10,20 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Turns database failures into a clear message instead of a bare 500
+function sendDbError(res, err, context) {
+  console.error(`Error ${context}`, err);
+  if (err.code === 'ER_NO_SUCH_TABLE') {
+    return res.status(503).json({ message: 'Database not ready. Run schema.sql to create the tables.' });
+  }
+  if (['ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ECONNREFUSED'].includes(err.code)) {
+    return res.status(503).json({
+      message: 'Cannot connect to the database. Check the DB settings in backend/.env.',
+    });
+  }
+  res.status(500).json({ message: 'Internal server error' });
+}
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -24,13 +39,7 @@ app.get('/api/projects', async (_req, res) => {
     );
     res.json(rows);
   } catch (err) {
-    console.error('Error fetching projects', err);
-    if (err.code === 'ER_NO_SUCH_TABLE') {
-      return res.status(503).json({
-        message: 'Database not ready. Run schema.sql to create the `projects` table.',
-      });
-    }
-    res.status(500).json({ message: 'Internal server error' });
+    sendDbError(res, err, 'fetching projects');
   }
 });
 
@@ -48,16 +57,10 @@ app.post('/api/auth/register', async (req, res) => {
     );
     res.status(201).json({ userId: result.insertId, name, email, role, college_name });
   } catch (err) {
-    console.error('Error registering user', err);
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ message: 'Email already registered' });
     }
-    if (err.code === 'ER_NO_SUCH_TABLE') {
-      return res.status(503).json({
-        message: 'Database not ready. Run schema.sql to create the `users` table.',
-      });
-    }
-    res.status(500).json({ message: 'Internal server error' });
+    sendDbError(res, err, 'registering user');
   }
 });
 
@@ -72,27 +75,33 @@ app.post('/api/auth/login', async (req, res) => {
       'SELECT user_id, name, email, password_hash, role, college_name FROM users WHERE email = ? LIMIT 1',
       [email]
     );
-    if (!rows.length) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
     const user = rows[0];
-    const stored = user.password_hash;
-    const ok =
-      (!stored.startsWith('$2') && stored === password) ||
-      (stored.startsWith('$2') && (await bcrypt.compare(password, stored)));
+    // Only bcrypt hashes are accepted; plain-text passwords are never compared
+    const ok = user && (await bcrypt.compare(password, user.password_hash));
     if (!ok) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
     delete user.password_hash;
-    res.json({ user });
+    res.json({ token: signToken(user), user });
   } catch (err) {
-    console.error('Error during login', err);
-    if (err.code === 'ER_NO_SUCH_TABLE') {
-      return res.status(503).json({
-        message: 'Database not ready. Run schema.sql to create the `users` table.',
-      });
+    sendDbError(res, err, 'during login');
+  }
+});
+
+// Returns the logged-in user, so the frontend can check a saved token is still valid
+app.get('/api/auth/me', requireAuth, async (req, res) => {
+  try {
+    const db = await getPool();
+    const [rows] = await db.query(
+      'SELECT user_id, name, email, role, college_name FROM users WHERE user_id = ? LIMIT 1',
+      [req.user.user_id]
+    );
+    if (!rows.length) {
+      return res.status(401).json({ message: 'Account not found. Please log in again.' });
     }
-    res.status(500).json({ message: 'Internal server error' });
+    res.json({ user: rows[0] });
+  } catch (err) {
+    sendDbError(res, err, 'loading current user');
   }
 });
 
