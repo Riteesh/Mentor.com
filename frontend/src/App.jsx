@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, Link, useNavigate } from 'react-router-dom'
 import { api } from './api'
-import { useAuth } from './AuthContext'
+import { useAuth } from './auth'
 import './App.css'
+
+const ROLE_LABELS = { student: 'Student', mentor: 'Mentor', admin: 'Admin' }
 
 function Layout({ children }) {
   const { user, logout } = useAuth()
@@ -215,9 +217,15 @@ function LoginPage() {
 function SignupPage() {
   const navigate = useNavigate()
   const { register, user } = useAuth()
+  const [role, setRole] = useState('student')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [college, setCollege] = useState('')
+  const [course, setCourse] = useState('')
+  const [semester, setSemester] = useState('')
+  const [rollNo, setRollNo] = useState('')
+  const [expertise, setExpertise] = useState('')
+  const [designation, setDesignation] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
@@ -234,14 +242,24 @@ function SignupPage() {
       setError('Passwords do not match.')
       return
     }
+    // Same rule the server checks (synopsis 9.2: strong password rules)
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must be at least 8 characters and include a letter and a number.')
+      return
+    }
+    const profile =
+      role === 'student'
+        ? { course: course.trim(), semester: semester.trim(), roll_no: rollNo.trim() }
+        : { expertise: expertise.trim(), designation: designation.trim() }
     setLoading(true)
     try {
       await register({
         name: name.trim(),
         email: email.trim(),
         password,
-        role: 'student',
+        role,
         college_name: college.trim() || undefined,
+        ...profile,
       })
       navigate('/dashboard', { replace: true })
     } catch (err) {
@@ -255,13 +273,28 @@ function SignupPage() {
   return (
     <section className="auth-section">
       <h2>Create your account</h2>
-      <p className="auth-sub">Join as a student and start tracking your project in minutes.</p>
+      <p className="auth-sub">Join as a student to track your project, or as a mentor to guide students.</p>
       <form className="auth-form" onSubmit={handleSubmit}>
         {error ? (
           <div className="form-alert" role="alert">
             {error}
           </div>
         ) : null}
+        <fieldset className="role-toggle">
+          <legend>I am a</legend>
+          {['student', 'mentor'].map((option) => (
+            <label key={option} className="role-option">
+              <input
+                type="radio"
+                name="role"
+                value={option}
+                checked={role === option}
+                onChange={() => setRole(option)}
+              />
+              {option === 'student' ? 'Student' : 'Mentor'}
+            </label>
+          ))}
+        </fieldset>
         <label>
           Full name
           <input
@@ -296,6 +329,65 @@ function SignupPage() {
             placeholder="Your college name"
           />
         </label>
+        {role === 'student' ? (
+          <>
+            <div className="form-row">
+              <label>
+                Course <span className="optional">optional</span>
+                <input
+                  type="text"
+                  name="course"
+                  value={course}
+                  onChange={(e) => setCourse(e.target.value)}
+                  placeholder="MCA / BCA / B.Tech"
+                />
+              </label>
+              <label>
+                Semester <span className="optional">optional</span>
+                <input
+                  type="text"
+                  name="semester"
+                  value={semester}
+                  onChange={(e) => setSemester(e.target.value)}
+                  placeholder="e.g. 4"
+                />
+              </label>
+            </div>
+            <label>
+              Roll number <span className="optional">optional</span>
+              <input
+                type="text"
+                name="roll_no"
+                value={rollNo}
+                onChange={(e) => setRollNo(e.target.value)}
+                placeholder="Your college roll number"
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <label>
+              Expertise <span className="optional">optional</span>
+              <input
+                type="text"
+                name="expertise"
+                value={expertise}
+                onChange={(e) => setExpertise(e.target.value)}
+                placeholder="e.g. Web Development, Databases"
+              />
+            </label>
+            <label>
+              Designation <span className="optional">optional</span>
+              <input
+                type="text"
+                name="designation"
+                value={designation}
+                onChange={(e) => setDesignation(e.target.value)}
+                placeholder="e.g. Assistant Professor"
+              />
+            </label>
+          </>
+        )}
         <label>
           Password
           <input
@@ -303,10 +395,10 @@ function SignupPage() {
             name="password"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 6 characters"
+            placeholder="8+ characters, with a letter and a number"
           />
         </label>
         <label>
@@ -316,7 +408,7 @@ function SignupPage() {
             name="confirmPassword"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={8}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Same as above"
@@ -370,7 +462,7 @@ function DashboardPage() {
     <section className="dashboard-section">
       <div className="dashboard-header">
         <div>
-          <p className="dashboard-eyebrow">Dashboard</p>
+          <p className="dashboard-eyebrow">{ROLE_LABELS[user.role] || 'Student'} dashboard</p>
           <h2>Hi, {user.name?.split(' ')[0] || 'there'}</h2>
           <p className="dashboard-sub">Your project progress and recent activity.</p>
         </div>
@@ -382,24 +474,28 @@ function DashboardPage() {
         ) : null}
       </div>
 
-      <h3 className="section-title">Phases</h3>
-      <div className="progress-grid">
-        <div className="progress-card">
-          <div className="progress-ring" data-status="pending" />
-          <h3>Synopsis</h3>
-          <p>Status: Not submitted</p>
-        </div>
-        <div className="progress-card">
-          <div className="progress-ring" data-status="pending" />
-          <h3>Project report</h3>
-          <p>Status: Not submitted</p>
-        </div>
-        <div className="progress-card">
-          <div className="progress-ring" data-status="scheduled" />
-          <h3>Viva</h3>
-          <p>Status: Not scheduled</p>
-        </div>
-      </div>
+      {user.role === 'student' ? (
+        <>
+          <h3 className="section-title">Phases</h3>
+          <div className="progress-grid">
+            <div className="progress-card">
+              <div className="progress-ring" data-status="pending" />
+              <h3>Synopsis</h3>
+              <p>Status: Not submitted</p>
+            </div>
+            <div className="progress-card">
+              <div className="progress-ring" data-status="pending" />
+              <h3>Project report</h3>
+              <p>Status: Not submitted</p>
+            </div>
+            <div className="progress-card">
+              <div className="progress-ring" data-status="scheduled" />
+              <h3>Viva</h3>
+              <p>Status: Not scheduled</p>
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <h3 className="section-title">Projects from the feed</h3>
       {loading ? (

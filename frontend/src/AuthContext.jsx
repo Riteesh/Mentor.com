@@ -1,60 +1,73 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { api } from './api'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { api, TOKEN_KEY } from './api'
+import { AuthContext } from './auth'
 
 const STORAGE_KEY = 'mentor_user'
 
-const AuthContext = createContext(null)
+function clearSession() {
+  localStorage.removeItem(STORAGE_KEY)
+  localStorage.removeItem(TOKEN_KEY)
+}
+
+function saveSession({ token, user }) {
+  localStorage.setItem(TOKEN_KEY, token)
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
+}
+
+// The saved user only counts if a token was saved with it
+function readSavedUser() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    return saved && localStorage.getItem(TOKEN_KEY) ? saved : null
+  } catch {
+    return null
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [ready, setReady] = useState(false)
+  const [user, setUser] = useState(readSavedUser)
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) setUser(JSON.parse(raw))
-    } catch {
-      localStorage.removeItem(STORAGE_KEY)
+    if (!localStorage.getItem(TOKEN_KEY)) {
+      clearSession()
+      return
     }
-    setReady(true)
+    // Check the saved token is still valid; log out only if the server rejects it
+    api
+      .get('/auth/me')
+      .then(({ data }) => {
+        setUser(data.user)
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user))
+      })
+      .catch((err) => {
+        if (err.response?.status === 401) {
+          clearSession()
+          setUser(null)
+        }
+      })
   }, [])
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password })
+    saveSession(data)
     setUser(data.user)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user))
     return data.user
   }, [])
 
+  // Sign up returns a token too, so the new user is logged in straight away
   const register = useCallback(async (body) => {
     const { data } = await api.post('/auth/register', body)
-    const next = {
-      user_id: data.userId,
-      name: data.name,
-      email: data.email,
-      role: data.role,
-      college_name: data.college_name,
-    }
-    setUser(next)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-    return next
+    saveSession(data)
+    setUser(data.user)
+    return data.user
   }, [])
 
   const logout = useCallback(() => {
+    clearSession()
     setUser(null)
-    localStorage.removeItem(STORAGE_KEY)
   }, [])
 
-  const value = useMemo(
-    () => ({ user, ready, login, register, logout }),
-    [user, ready, login, register, logout],
-  )
+  const value = useMemo(() => ({ user, login, register, logout }), [user, login, register, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
-  return ctx
 }
