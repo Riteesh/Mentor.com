@@ -1,0 +1,56 @@
+// Input checks that run before anything is written to the database (synopsis 8.2, 9.3)
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SIGNUP_ROLES = ['student', 'mentor']; // admin accounts are never created through sign up
+
+function text(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// Returns { errors, data }. errors is empty when the input is valid; data holds the cleaned values.
+function validateRegistration(body = {}) {
+  const errors = [];
+  const data = {
+    name: text(body.name),
+    email: text(body.email).toLowerCase(),
+    password: typeof body.password === 'string' ? body.password : '',
+    role: text(body.role) || 'student',
+    college_name: text(body.college_name) || null,
+  };
+
+  if (data.name.length < 2 || data.name.length > 100) {
+    errors.push('Name must be between 2 and 100 characters');
+  }
+  if (!EMAIL_RE.test(data.email) || data.email.length > 150) {
+    errors.push('Enter a valid email address');
+  }
+  if (data.password.length < 8 || !/[A-Za-z]/.test(data.password) || !/[0-9]/.test(data.password)) {
+    errors.push('Password must be at least 8 characters and include a letter and a number');
+  }
+  if (!SIGNUP_ROLES.includes(data.role)) {
+    errors.push('Role must be student or mentor');
+  }
+  if (data.college_name && data.college_name.length > 150) {
+    errors.push('College name must be 150 characters or fewer');
+  }
+
+  if (data.role === 'student') {
+    data.course = text(body.course) || null;
+    data.semester = text(body.semester) || null;
+    data.roll_no = text(body.roll_no) || null;
+    if (data.course && data.course.length > 50) errors.push('Course must be 50 characters or fewer');
+    if (data.semester && data.semester.length > 20) errors.push('Semester must be 20 characters or fewer');
+    if (data.roll_no && data.roll_no.length > 50) errors.push('Roll number must be 50 characters or fewer');
+  } else if (data.role === 'mentor') {
+    data.expertise = text(body.expertise) || null;
+    data.designation = text(body.designation) || null;
+    if (data.expertise && data.expertise.length > 150) errors.push('Expertise must be 150 characters or fewer');
+    if (data.designation && data.designation.length > 100) {
+      errors.push('Designation must be 100 characters or fewer');
+    }
+  }
+
+  return { errors, data };
+}
+
+module.exports = { validateRegistration };

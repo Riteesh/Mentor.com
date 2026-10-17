@@ -31,6 +31,6 @@ describe('POST /api/auth/register', () => {
       .post('/api/auth/register')
       .send({ email: 'new@example.com', password: 'secret123' });
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/required/i);
+    expect(res.body.message).toMatch(/name/i);
   });
 });

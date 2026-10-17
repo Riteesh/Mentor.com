@@ -3,6 +3,7 @@ const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const { getPool } = require('./db');
 const { requireAuth, signToken } = require('./middleware/auth');
+const { validateRegistration } = require('./validation');
 
 const BCRYPT_ROUNDS = 10;
 
@@ -43,24 +44,56 @@ app.get('/api/projects', async (_req, res) => {
   }
 });
 
+// Creates the user and their student/mentor profile together, then logs them in
 app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password, role = 'student', college_name } = req.body;
-  if (!name || !email || !password) {
-    return res.status(400).json({ message: 'Name, email and password are required' });
+  const { errors, data } = validateRegistration(req.body);
+  if (errors.length) {
+    return res.status(400).json({ message: errors[0], errors });
   }
+  let conn;
   try {
     const db = await getPool();
-    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    const [result] = await db.query(
+    const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    const [result] = await conn.query(
       'INSERT INTO users (name, email, password_hash, role, college_name) VALUES (?, ?, ?, ?, ?)',
-      [name, email, passwordHash, role, college_name || null]
+      [data.name, data.email, passwordHash, data.role, data.college_name]
     );
-    res.status(201).json({ userId: result.insertId, name, email, role, college_name });
+    const userId = result.insertId;
+    if (data.role === 'student') {
+      await conn.query(
+        'INSERT INTO students (user_id, course, semester, roll_no) VALUES (?, ?, ?, ?)',
+        [userId, data.course, data.semester, data.roll_no]
+      );
+    } else {
+      await conn.query('INSERT INTO mentors (user_id, expertise, designation) VALUES (?, ?, ?)', [
+        userId,
+        data.expertise,
+        data.designation,
+      ]);
+    }
+    await conn.commit();
+
+    const user = {
+      user_id: userId,
+      name: data.name,
+      email: data.email,
+      role: data.role,
+      college_name: data.college_name,
+    };
+    res.status(201).json({ token: signToken(user), user });
   } catch (err) {
+    if (conn) await conn.rollback().catch(() => {});
     if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ message: 'Email already registered' });
+      const message = /roll_no/.test(err.sqlMessage || '')
+        ? 'Roll number already registered'
+        : 'Email already registered';
+      return res.status(409).json({ message });
     }
     sendDbError(res, err, 'registering user');
+  } finally {
+    if (conn) conn.release();
   }
 });
 
