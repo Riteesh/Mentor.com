@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, Link, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { useAuth } from './auth'
+import ProjectTracker from './components/ProjectTracker'
 import './App.css'
 
 const ROLE_LABELS = { student: 'Student', mentor: 'Mentor', admin: 'Admin' }
@@ -476,24 +477,8 @@ function DashboardPage() {
 
       {user.role === 'student' ? (
         <>
-          <h3 className="section-title">Phases</h3>
-          <div className="progress-grid">
-            <div className="progress-card">
-              <div className="progress-ring" data-status="pending" />
-              <h3>Synopsis</h3>
-              <p>Status: Not submitted</p>
-            </div>
-            <div className="progress-card">
-              <div className="progress-ring" data-status="pending" />
-              <h3>Project report</h3>
-              <p>Status: Not submitted</p>
-            </div>
-            <div className="progress-card">
-              <div className="progress-ring" data-status="scheduled" />
-              <h3>Viva</h3>
-              <p>Status: Not scheduled</p>
-            </div>
-          </div>
+          <h3 className="section-title">My project</h3>
+          <ProjectTracker />
         </>
       ) : null}
 
