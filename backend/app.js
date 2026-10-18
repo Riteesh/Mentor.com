@@ -4,6 +4,8 @@ const bcrypt = require('bcryptjs');
 const { getPool } = require('./db');
 const { requireAuth, signToken } = require('./middleware/auth');
 const { validateRegistration } = require('./validation');
+const { sendDbError } = require('./dbErrors');
+const projectsRouter = require('./routes/projects');
 
 const BCRYPT_ROUNDS = 10;
 
@@ -12,37 +14,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Turns database failures into a clear message instead of a bare 500
-function sendDbError(res, err, context) {
-  console.error(`Error ${context}`, err);
-  if (err.code === 'ER_NO_SUCH_TABLE') {
-    return res.status(503).json({ message: 'Database not ready. Run schema.sql to create the tables.' });
-  }
-  if (['ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ECONNREFUSED'].includes(err.code)) {
-    return res.status(503).json({
-      message: 'Cannot connect to the database. Check the DB settings in backend/.env.',
-    });
-  }
-  res.status(500).json({ message: 'Internal server error' });
-}
-
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Basic route placeholders
-app.get('/api/projects', async (_req, res) => {
-  try {
-    const db = await getPool();
-    const [rows] = await db.query(
-      'SELECT project_id, title, domain, description, status, progress_percent FROM projects ORDER BY project_id DESC LIMIT 20'
-    );
-    res.json(rows);
-  } catch (err) {
-    sendDbError(res, err, 'fetching projects');
-  }
-});
+// Project Management module: project feed, a student's project and its stages
+app.use('/api/projects', projectsRouter);
 
 // Creates the user and their student/mentor profile together, then logs them in
 app.post('/api/auth/register', async (req, res) => {

@@ -53,4 +53,22 @@ function validateRegistration(body = {}) {
   return { errors, data };
 }
 
-module.exports = { validateRegistration };
+// Checks the details a student enters when creating their project
+function validateProject(body = {}) {
+  const errors = [];
+  const data = {
+    title: text(body.title),
+    domain: text(body.domain) || null,
+    description: text(body.description) || null,
+  };
+  if (data.title.length < 3 || data.title.length > 200) {
+    errors.push('Project title must be between 3 and 200 characters');
+  }
+  if (data.domain && data.domain.length > 100) errors.push('Domain must be 100 characters or fewer');
+  if (data.description && data.description.length > 2000) {
+    errors.push('Description must be 2000 characters or fewer');
+  }
+  return { errors, data };
+}
+
+module.exports = { validateRegistration, validateProject };
