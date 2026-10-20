@@ -765,6 +765,121 @@
   }
 }
 
+/* Mentor reviews */
+.review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stage-pill {
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.stage-pill[data-status='in-progress'] {
+  background: rgba(99, 102, 241, 0.12);
+  color: #4338ca;
+}
+
+.stage-pill[data-status='submitted'] {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.stage-pill[data-status='approved'] {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+}
+
+.stage-pill[data-status='revision'] {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+.review-form {
+  border-top: 1px solid rgba(229, 231, 235, 0.9);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.review-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.review-label textarea,
+.assign-table select {
+  border-radius: 10px;
+  border: 1px solid rgba(209, 213, 219, 0.9);
+  padding: 8px 10px;
+  font-size: 14px;
+  font-family: var(--sans);
+}
+
+.review-actions {
+  display: flex;
+  gap: 10px;
+}
+
+button.secondary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.form-success {
+  font-size: 13px;
+  color: #166534;
+  background: rgba(220, 252, 231, 0.85);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+/* Admin: assign mentors */
+.assign-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.assign-table th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9ca3af;
+  padding: 6px 8px;
+}
+
+.assign-table td {
+  padding: 8px;
+  border-top: 1px solid rgba(229, 231, 235, 0.9);
+}
+
+.assign-table tr[data-unassigned] td:first-child {
+  font-weight: 600;
+}
+
 /* Sign up: student / mentor choice */
 .role-toggle {
   display: flex;

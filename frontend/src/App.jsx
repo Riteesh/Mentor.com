@@ -3,6 +3,8 @@ import { Routes, Route, NavLink, Link, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { useAuth } from './auth'
 import ProjectTracker from './components/ProjectTracker'
+import MentorReviews from './components/MentorReviews'
+import AssignMentors from './components/AssignMentors'
 import './App.css'
 
 const ROLE_LABELS = { student: 'Student', mentor: 'Mentor', admin: 'Admin' }
@@ -481,6 +483,13 @@ function DashboardPage() {
           <ProjectTracker />
         </>
       ) : null}
+      {user.role === 'mentor' ? (
+        <>
+          <h3 className="section-title">My students</h3>
+          <MentorReviews />
+        </>
+      ) : null}
+      {user.role === 'admin' ? <AssignMentors /> : null}
 
       <h3 className="section-title">Projects from the feed</h3>
       {loading ? (
