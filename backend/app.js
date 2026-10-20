@@ -6,6 +6,7 @@ const { requireAuth, signToken } = require('./middleware/auth');
 const { validateRegistration } = require('./validation');
 const { sendDbError } = require('./dbErrors');
 const projectsRouter = require('./routes/projects');
+const mentorsRouter = require('./routes/mentors');
 
 const BCRYPT_ROUNDS = 10;
 
@@ -21,6 +22,7 @@ app.get('/api/health', (_req, res) => {
 
 // Project Management module: project feed, a student's project and its stages
 app.use('/api/projects', projectsRouter);
+app.use('/api/mentors', mentorsRouter);
 
 // Creates the user and their student/mentor profile together, then logs them in
 app.post('/api/auth/register', async (req, res) => {

@@ -71,4 +71,18 @@ function validateProject(body = {}) {
   return { errors, data };
 }
 
-module.exports = { validateRegistration, validateProject };
+// Checks a mentor's decision on a submitted stage
+function validateReview(body = {}) {
+  const errors = [];
+  const data = { decision: text(body.decision), remarks: text(body.remarks) || null };
+  if (!['approve', 'revision'].includes(data.decision)) {
+    errors.push('Decision must be approve or revision');
+  }
+  if (data.decision === 'revision' && (!data.remarks || data.remarks.length < 3)) {
+    errors.push('Please tell the student what to change');
+  }
+  if (data.remarks && data.remarks.length > 1000) errors.push('Remarks must be 1000 characters or fewer');
+  return { errors, data };
+}
+
+module.exports = { validateRegistration, validateProject, validateReview };

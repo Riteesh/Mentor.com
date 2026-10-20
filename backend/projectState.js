@@ -37,4 +37,22 @@ function canSubmit(stages, name) {
   return currentStage(stages) === name && ['In Progress', 'Revision'].includes(statusOf(stages, name));
 }
 
-module.exports = { STAGES, currentStage, deriveProjectState, canSubmit };
+// A mentor can review a stage only after the student has submitted it
+function canReview(stages, name) {
+  return statusOf(stages, name) === 'Submitted';
+}
+
+// Returns the new stage rows after a mentor's decision.
+// Approving opens the next stage; asking for a revision sends the stage back to the student.
+function applyReview(stages, name, decision, remarks) {
+  const next = STAGES[STAGES.indexOf(name) + 1];
+  return stages.map((s) => {
+    if (s.stage === name) {
+      return { ...s, status: decision === 'approve' ? 'Approved' : 'Revision', remarks };
+    }
+    if (decision === 'approve' && s.stage === next) return { ...s, status: 'In Progress' };
+    return s;
+  });
+}
+
+module.exports = { STAGES, currentStage, deriveProjectState, canSubmit, canReview, applyReview };
