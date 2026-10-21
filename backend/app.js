@@ -7,6 +7,12 @@ const { validateRegistration } = require('./validation');
 const { sendDbError } = require('./dbErrors');
 const projectsRouter = require('./routes/projects');
 const mentorsRouter = require('./routes/mentors');
+const questionsRouter = require('./routes/questions');
+const { router: resourcesRouter, UPLOAD_DIR } = require('./routes/resources');
+const notificationsRouter = require('./routes/notifications');
+const usersRouter = require('./routes/users');
+const reportsRouter = require('./routes/reports');
+const { notify } = require('./notify');
 
 const BCRYPT_ROUNDS = 10;
 
@@ -23,6 +29,27 @@ app.get('/api/health', (_req, res) => {
 // Project Management module: project feed, a student's project and its stages
 app.use('/api/projects', projectsRouter);
 app.use('/api/mentors', mentorsRouter);
+
+// Q&A Forum module
+app.use('/api/questions', questionsRouter);
+
+// Learning Resource module, plus the uploaded files themselves
+app.use('/api/resources', resourcesRouter);
+app.use(
+  '/uploads',
+  express.static(UPLOAD_DIR, {
+    index: false,
+    dotfiles: 'deny',
+    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+  })
+);
+
+// Notification module
+app.use('/api/notifications', notificationsRouter);
+
+// Admin module and reports
+app.use('/api/users', usersRouter);
+app.use('/api/reports', reportsRouter);
 
 // Creates the user and their student/mentor profile together, then logs them in
 app.post('/api/auth/register', async (req, res) => {
@@ -54,6 +81,13 @@ app.post('/api/auth/register', async (req, res) => {
       ]);
     }
     await conn.commit();
+    await notify(
+      db,
+      userId,
+      data.role === 'student'
+        ? 'Welcome to mentor.com! Start by adding your project on the dashboard.'
+        : 'Welcome to mentor.com! The admin will assign student projects to you.'
+    );
 
     const user = {
       user_id: userId,

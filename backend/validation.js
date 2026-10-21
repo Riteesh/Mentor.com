@@ -85,4 +85,62 @@ function validateReview(body = {}) {
   return { errors, data };
 }
 
-module.exports = { validateRegistration, validateProject, validateReview };
+// Checks a question a student posts in the Q&A forum
+function validateQuestion(body = {}) {
+  const errors = [];
+  const data = { title: text(body.title), description: text(body.description) };
+  if (data.title.length < 5 || data.title.length > 200) {
+    errors.push('Question title must be between 5 and 200 characters');
+  }
+  if (data.description.length < 10 || data.description.length > 5000) {
+    errors.push('Please describe your question in 10 to 5000 characters');
+  }
+  return { errors, data };
+}
+
+// Checks an answer to a question
+function validateAnswer(body = {}) {
+  const errors = [];
+  const data = { answer_text: text(body.answer_text) };
+  if (data.answer_text.length < 2 || data.answer_text.length > 5000) {
+    errors.push('Answer must be between 2 and 5000 characters');
+  }
+  return { errors, data };
+}
+
+const RESOURCE_TYPES = ['article', 'video', 'document', 'project'];
+const STAGE_NAMES = ['Topic', 'Synopsis', 'Development', 'Report', 'Viva'];
+
+// Checks a learning resource. A link is required unless a file was uploaded with it.
+function validateResource(body = {}, hasFile = false) {
+  const errors = [];
+  const data = {
+    title: text(body.title),
+    resource_type: text(body.resource_type),
+    stage: text(body.stage) || null,
+    url: text(body.url) || null,
+  };
+  if (data.title.length < 3 || data.title.length > 200) {
+    errors.push('Title must be between 3 and 200 characters');
+  }
+  if (!RESOURCE_TYPES.includes(data.resource_type)) {
+    errors.push('Type must be article, video, document or project');
+  }
+  if (data.stage && !STAGE_NAMES.includes(data.stage)) errors.push('Unknown project stage');
+  if (!hasFile) {
+    if (!data.url) errors.push('Add a link or upload a file');
+    else if (!/^https?:\/\/\S+$/i.test(data.url) || data.url.length > 255) {
+      errors.push('Link must start with http:// or https://');
+    }
+  }
+  return { errors, data };
+}
+
+module.exports = {
+  validateRegistration,
+  validateProject,
+  validateReview,
+  validateQuestion,
+  validateAnswer,
+  validateResource,
+};

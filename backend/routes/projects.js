@@ -4,61 +4,11 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { sendDbError } = require('../dbErrors');
 const { validateProject, validateReview } = require('../validation');
 const { STAGES, deriveProjectState, canSubmit, canReview, applyReview } = require('../projectState');
+const { loadProject, loadProjectList } = require('../projectQueries');
+const { findStudentId, findMentorId } = require('../accounts');
+const { notify, adminIds } = require('../notify');
 
 const router = express.Router();
-
-// Loads one project with its mentor's name and its 5 stage rows (in stage order)
-async function loadProject(db, projectId) {
-  const [projects] = await db.query(
-    `SELECT p.project_id, p.student_id, p.mentor_id, p.title, p.domain, p.description,
-            p.status, p.progress_percent, p.created_at, mu.name AS mentor_name
-       FROM projects p
-       LEFT JOIN mentors m ON m.mentor_id = p.mentor_id
-       LEFT JOIN users mu ON mu.user_id = m.user_id
-      WHERE p.project_id = ?`,
-    [projectId]
-  );
-  if (!projects.length) return null;
-  const [stages] = await db.query(
-    `SELECT stage, status, remarks, updated_at FROM project_progress
-      WHERE project_id = ? ORDER BY FIELD(stage, ?, ?, ?, ?, ?)`,
-    [projectId, ...STAGES]
-  );
-  return { ...projects[0], stages };
-}
-
-async function findStudentId(db, userId) {
-  const [rows] = await db.query('SELECT student_id FROM students WHERE user_id = ?', [userId]);
-  return rows.length ? rows[0].student_id : null;
-}
-
-async function findMentorId(db, userId) {
-  const [rows] = await db.query('SELECT mentor_id FROM mentors WHERE user_id = ?', [userId]);
-  return rows.length ? rows[0].mentor_id : null;
-}
-
-// Loads several projects with student and mentor names, plus all of their stages
-async function loadProjectList(db, whereSql, params) {
-  const [projects] = await db.query(
-    `SELECT p.project_id, p.title, p.domain, p.status, p.progress_percent, p.mentor_id,
-            su.name AS student_name, s.roll_no, mu.name AS mentor_name
-       FROM projects p
-       JOIN students s ON s.student_id = p.student_id
-       JOIN users su ON su.user_id = s.user_id
-       LEFT JOIN mentors m ON m.mentor_id = p.mentor_id
-       LEFT JOIN users mu ON mu.user_id = m.user_id
-      ${whereSql}
-      ORDER BY p.project_id DESC`,
-    params
-  );
-  if (!projects.length) return [];
-  const [stages] = await db.query(
-    `SELECT project_id, stage, status, remarks, updated_at FROM project_progress
-      WHERE project_id IN (?) ORDER BY project_id, FIELD(stage, ?, ?, ?, ?, ?)`,
-    [projects.map((p) => p.project_id), ...STAGES]
-  );
-  return projects.map((p) => ({ ...p, stages: stages.filter((s) => s.project_id === p.project_id) }));
-}
 
 // Public feed of recent projects (used on the dashboard)
 router.get('/', async (_req, res) => {
@@ -70,6 +20,43 @@ router.get('/', async (_req, res) => {
     res.json(rows);
   } catch (err) {
     sendDbError(res, err, 'fetching projects');
+  }
+});
+
+// Project Repository: completed projects to learn from, filterable by domain and searchable
+router.get('/showcase', requireAuth, async (req, res) => {
+  const where = ["p.status = 'Project Completed'"];
+  const params = [];
+  if (req.query.domain) {
+    where.push('p.domain = ?');
+    params.push(String(req.query.domain));
+  }
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search) {
+    where.push('(p.title LIKE ? OR p.description LIKE ?)');
+    params.push(`%${search}%`, `%${search}%`);
+  }
+  try {
+    const db = await getPool();
+    const [projects] = await db.query(
+      `SELECT p.project_id, p.title, p.domain, p.description, su.name AS student_name, s.course,
+              mu.name AS mentor_name
+         FROM projects p
+         JOIN students s ON s.student_id = p.student_id
+         JOIN users su ON su.user_id = s.user_id
+         LEFT JOIN mentors m ON m.mentor_id = p.mentor_id
+         LEFT JOIN users mu ON mu.user_id = m.user_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY p.project_id DESC`,
+      params
+    );
+    const [domains] = await db.query(
+      `SELECT DISTINCT domain FROM projects
+        WHERE status = 'Project Completed' AND domain IS NOT NULL ORDER BY domain`
+    );
+    res.json({ projects, domains: domains.map((d) => d.domain) });
+  } catch (err) {
+    sendDbError(res, err, 'loading project showcase');
   }
 });
 
@@ -118,7 +105,9 @@ router.post('/', requireAuth, requireRole('student'), async (req, res) => {
       ]);
     }
     await conn.commit();
-    res.status(201).json({ project: await loadProject(db, projectId) });
+    const project = await loadProject(db, projectId);
+    await notify(db, await adminIds(db), `New project "${data.title}" by ${project.student_name} is waiting for a mentor.`);
+    res.status(201).json({ project });
   } catch (err) {
     if (conn) await conn.rollback().catch(() => {});
     sendDbError(res, err, 'creating project');
@@ -153,7 +142,13 @@ router.post('/:id/stages/:stage/submit', requireAuth, requireRole('student'), as
       progress_percent,
       project.project_id,
     ]);
-    res.json({ project: await loadProject(db, project.project_id) });
+    const updated = await loadProject(db, project.project_id);
+    if (project.mentor_user_id) {
+      await notify(db, project.mentor_user_id, `${project.student_name} submitted the ${stage} stage of "${project.title}" for review.`);
+    } else {
+      await notify(db, await adminIds(db), `${project.student_name} submitted the ${stage} stage of "${project.title}", but it has no mentor yet.`);
+    }
+    res.json({ project: updated });
   } catch (err) {
     sendDbError(res, err, 'submitting stage');
   }
@@ -219,7 +214,17 @@ router.post('/:id/stages/:stage/review', requireAuth, requireRole('mentor'), asy
       project.project_id,
     ]);
     await conn.commit();
-    res.json({ project: await loadProject(db, project.project_id) });
+    const updated = await loadProject(db, project.project_id);
+    let message;
+    if (data.decision === 'revision') {
+      message = `${project.mentor_name} asked for changes to your ${stage} stage: ${data.remarks}`;
+    } else if (status === 'Project Completed') {
+      message = `Congratulations! Your project "${project.title}" is complete.`;
+    } else {
+      message = `Your ${stage} stage was approved by ${project.mentor_name}.`;
+    }
+    await notify(db, project.student_user_id, message);
+    res.json({ project: updated });
   } catch (err) {
     if (conn) await conn.rollback().catch(() => {});
     sendDbError(res, err, 'reviewing stage');
@@ -243,7 +248,10 @@ router.patch('/:id/mentor', requireAuth, requireRole('admin'), async (req, res) 
       req.params.id,
     ]);
     if (!result.affectedRows) return res.status(404).json({ message: 'Project not found' });
-    res.json({ project: await loadProject(db, req.params.id) });
+    const project = await loadProject(db, req.params.id);
+    await notify(db, project.mentor_user_id, `You are now the mentor for "${project.title}" by ${project.student_name}.`);
+    await notify(db, project.student_user_id, `${project.mentor_name} is now your project mentor.`);
+    res.json({ project });
   } catch (err) {
     sendDbError(res, err, 'assigning mentor');
   }
