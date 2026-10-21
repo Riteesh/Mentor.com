@@ -8,6 +8,7 @@
 --   aarav@example.com          (student)  ... and diya / rohan / sneha / karan @example.com
 
 USE mentor_com;
+SET NAMES utf8mb4;
 
 INSERT INTO users (user_id, name, email, password_hash, role, college_name) VALUES
   (1, 'Platform Admin',    'admin@example.com',       '$2b$10$3ZBcQWj9NCWzm2BIHks5Ieckr7rN4NkfYhj1m/nBgqH5XtoJKqT.K', 'admin',   NULL),

@@ -8,6 +8,7 @@ CREATE DATABASE IF NOT EXISTS mentor_com
   COLLATE utf8mb4_unicode_ci;
 
 USE mentor_com;
+SET NAMES utf8mb4;
 
 -- Drop children before parents so foreign keys don't block the reset
 DROP TABLE IF EXISTS notifications;
