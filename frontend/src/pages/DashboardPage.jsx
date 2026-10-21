@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { ROLE_LABELS, currentStage } from '../constants'
+import { ROLE_LABELS, currentStage, firstName } from '../constants'
 import ProjectTracker from '../components/ProjectTracker'
 import MentorReviews from '../components/MentorReviews'
 import AssignMentors from '../components/AssignMentors'
@@ -126,7 +126,7 @@ export default function DashboardPage() {
       <div className="dashboard-header">
         <div>
           <p className="dashboard-eyebrow">{ROLE_LABELS[user.role] || 'Student'} dashboard</p>
-          <h2>Hi, {user.name?.split(' ')[0] || 'there'}</h2>
+          <h2>Hi, {firstName(user.name)}</h2>
           <p className="dashboard-sub">
             {user.role === 'student'
               ? 'Your project progress and what to do next.'

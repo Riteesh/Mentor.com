@@ -81,7 +81,8 @@ export function RecentQuestions({ unansweredOnly = false }) {
             <li key={q.question_id}>
               <Link to={`/qa/${q.question_id}`}>{q.title}</Link>
               <span className="meta">
-                {q.asked_by} · {q.answer_count ? `${q.answer_count} answers` : 'unanswered'}
+                {q.asked_by} ·{' '}
+                {q.answer_count ? `${q.answer_count} answer${q.answer_count === 1 ? '' : 's'}` : 'unanswered'}
               </span>
             </li>
           ))}

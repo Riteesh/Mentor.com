@@ -11,6 +11,13 @@ export function currentStage(stages = []) {
   return STAGES.find((name) => stages.find((s) => s.stage === name)?.status !== 'Approved') || null
 }
 
+// "Dr. Kavita Rao" -> "Kavita": the first word that is not a title, for greetings
+const TITLES = ['dr', 'prof', 'mr', 'mrs', 'ms']
+export function firstName(name = '') {
+  const parts = name.split(' ').filter(Boolean)
+  return parts.find((p) => !TITLES.includes(p.replace('.', '').toLowerCase())) || parts[0] || 'there'
+}
+
 // "In Progress" -> "in-progress", used to colour status badges
 export function statusKey(status) {
   return String(status).toLowerCase().replace(' ', '-')

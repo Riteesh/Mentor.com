@@ -659,6 +659,7 @@
 .tracker-title {
   margin: 4px 0 2px;
   font-size: 18px;
+  color: var(--text-h);
 }
 
 .tracker-sub {
@@ -1770,5 +1771,28 @@ button.primary-btn:disabled {
   .report-table td {
     border: 1px solid #d1d5db;
     color: black;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .stage-pill {
+    background: rgba(55, 65, 81, 0.6);
+    color: #d1d5db;
+  }
+
+  .stage-pill[data-status='in-progress'] {
+    color: #c7d2fe;
+  }
+
+  .stage-pill[data-status='submitted'] {
+    color: #fcd34d;
+  }
+
+  .stage-pill[data-status='approved'] {
+    color: #86efac;
+  }
+
+  .stage-pill[data-status='revision'] {
+    color: #fca5a5;
   }
 }
