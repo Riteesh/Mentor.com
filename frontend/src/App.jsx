@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, Link, useNavigate } from 'react-router-dom'
-import { api } from './api'
 import { useAuth } from './auth'
-import ProjectTracker from './components/ProjectTracker'
-import MentorReviews from './components/MentorReviews'
-import AssignMentors from './components/AssignMentors'
+import RequireAuth from './components/RequireAuth'
+import NotificationBell from './components/NotificationBell'
+import DashboardPage from './pages/DashboardPage'
+import QuestionsPage from './pages/QuestionsPage'
+import QuestionPage from './pages/QuestionPage'
+import ResourcesPage from './pages/ResourcesPage'
+import RepositoryPage from './pages/RepositoryPage'
+import ReportsPage from './pages/ReportsPage'
 import './App.css'
-
-const ROLE_LABELS = { student: 'Student', mentor: 'Mentor', admin: 'Admin' }
 
 function Layout({ children }) {
   const { user, logout } = useAuth()
@@ -25,6 +27,11 @@ function Layout({ children }) {
           {user ? (
             <>
               <NavLink to="/dashboard">Dashboard</NavLink>
+              <NavLink to="/qa">Q&amp;A</NavLink>
+              <NavLink to="/resources">Resources</NavLink>
+              <NavLink to="/repository">Repository</NavLink>
+              {user.role !== 'student' ? <NavLink to="/reports">Reports</NavLink> : null}
+              <NotificationBell />
               <button type="button" className="nav-btn-ghost" onClick={logout}>
                 Log out
               </button>
@@ -67,8 +74,8 @@ function HomePage() {
         </div>
         <div className="hero-stats">
           <div className="hero-stat">
-            <span className="hero-stat-num">3</span>
-            <span className="hero-stat-label">Phases tracked</span>
+            <span className="hero-stat-num">5</span>
+            <span className="hero-stat-label">Project stages tracked</span>
           </div>
           <div className="hero-stat">
             <span className="hero-stat-num">∞</span>
@@ -428,106 +435,6 @@ function SignupPage() {
   )
 }
 
-function DashboardPage() {
-  const { user } = useAuth()
-  const navigate = useNavigate()
-  const [projects, setProjects] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [fetchError, setFetchError] = useState('')
-
-  useEffect(() => {
-    if (!user) navigate('/login', { replace: true })
-  }, [user, navigate])
-
-  useEffect(() => {
-    if (!user) return
-    let cancelled = false
-    ;(async () => {
-      setLoading(true)
-      setFetchError('')
-      try {
-        const { data } = await api.get('/projects')
-        if (!cancelled) setProjects(Array.isArray(data) ? data : [])
-      } catch {
-        if (!cancelled) setFetchError('Could not load projects. Is the API running?')
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [user])
-
-  if (!user) return null
-
-  return (
-    <section className="dashboard-section">
-      <div className="dashboard-header">
-        <div>
-          <p className="dashboard-eyebrow">{ROLE_LABELS[user.role] || 'Student'} dashboard</p>
-          <h2>Hi, {user.name?.split(' ')[0] || 'there'}</h2>
-          <p className="dashboard-sub">Your project progress and recent activity.</p>
-        </div>
-        {user.college_name ? (
-          <div className="dashboard-badge">
-            <span className="dashboard-badge-label">College</span>
-            <span className="dashboard-badge-value">{user.college_name}</span>
-          </div>
-        ) : null}
-      </div>
-
-      {user.role === 'student' ? (
-        <>
-          <h3 className="section-title">My project</h3>
-          <ProjectTracker />
-        </>
-      ) : null}
-      {user.role === 'mentor' ? (
-        <>
-          <h3 className="section-title">My students</h3>
-          <MentorReviews />
-        </>
-      ) : null}
-      {user.role === 'admin' ? <AssignMentors /> : null}
-
-      <h3 className="section-title">Projects from the feed</h3>
-      {loading ? (
-        <div className="project-skeleton-list" aria-busy="true">
-          <div className="project-skeleton" />
-          <div className="project-skeleton" />
-        </div>
-      ) : fetchError ? (
-        <div className="form-alert" role="alert">
-          {fetchError}
-        </div>
-      ) : projects.length === 0 ? (
-        <div className="empty-state">
-          <p>No projects listed yet. When your mentor adds work to the feed, it will show up here.</p>
-        </div>
-      ) : (
-        <ul className="project-list">
-          {projects.map((p) => (
-            <li key={p.project_id} className="project-card">
-              <div className="project-card-top">
-                <span className="project-cat">{p.domain || 'Project'}</span>
-                <span className="project-id">#{p.project_id}</span>
-              </div>
-              <h4 className="project-title">{p.title}</h4>
-              {p.description ? <p className="project-desc">{p.description}</p> : null}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h3 className="section-title">Recent Q&amp;A</h3>
-      <div className="empty-state subtle">
-        <p>Q&amp;A threads will appear here once the feature is connected.</p>
-      </div>
-    </section>
-  )
-}
-
 function App() {
   return (
     <Layout>
@@ -535,7 +442,54 @@ function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <RequireAuth>
+              <DashboardPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/qa"
+          element={
+            <RequireAuth>
+              <QuestionsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/qa/:id"
+          element={
+            <RequireAuth>
+              <QuestionPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/resources"
+          element={
+            <RequireAuth>
+              <ResourcesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/repository"
+          element={
+            <RequireAuth>
+              <RepositoryPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/reports"
+          element={
+            <RequireAuth roles={['mentor', 'admin']}>
+              <ReportsPage />
+            </RequireAuth>
+          }
+        />
       </Routes>
     </Layout>
   )

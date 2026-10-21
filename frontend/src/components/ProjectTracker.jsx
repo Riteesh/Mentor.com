@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-
-const STAGES = ['Topic', 'Synopsis', 'Development', 'Report', 'Viva']
+import { currentStage, statusKey } from '../constants'
 
 const STAGE_HINTS = {
   Topic: 'Choose and describe your project topic',
@@ -9,15 +8,6 @@ const STAGE_HINTS = {
   Development: 'Build and test the project',
   Report: 'Write the project report',
   Viva: 'Prepare for the viva-voce',
-}
-
-// The stage being worked on: the first one that is not yet approved
-function currentStage(stages) {
-  return STAGES.find((name) => stages.find((s) => s.stage === name)?.status !== 'Approved') || null
-}
-
-function statusKey(status) {
-  return status.toLowerCase().replace(' ', '-')
 }
 
 function CreateProjectForm({ onCreated }) {
@@ -95,7 +85,8 @@ function CreateProjectForm({ onCreated }) {
   )
 }
 
-export default function ProjectTracker() {
+// onProjectChange lets the dashboard know the project (for example, to show resources for the current stage)
+export default function ProjectTracker({ onProjectChange }) {
   // undefined = still loading, null = no project yet
   const [project, setProject] = useState(undefined)
   const [error, setError] = useState('')
@@ -115,6 +106,10 @@ export default function ProjectTracker() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (project !== undefined && onProjectChange) onProjectChange(project)
+  }, [project, onProjectChange])
 
   async function submitStage(stage) {
     setError('')

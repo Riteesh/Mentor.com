@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-
-function statusKey(status) {
-  return status.toLowerCase().replace(' ', '-')
-}
+import { statusKey } from '../constants'
 
 function ReviewForm({ project, stage, onReviewed }) {
   const [remarks, setRemarks] = useState('')
@@ -57,7 +54,8 @@ function ReviewForm({ project, stage, onReviewed }) {
   )
 }
 
-export default function MentorReviews() {
+// onProjectsChange lets the dashboard show counts such as reviews waiting
+export default function MentorReviews({ onProjectsChange }) {
   // undefined = still loading
   const [projects, setProjects] = useState(undefined)
   const [error, setError] = useState('')
@@ -76,6 +74,10 @@ export default function MentorReviews() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (projects !== undefined && onProjectsChange) onProjectsChange(projects)
+  }, [projects, onProjectsChange])
 
   // After a review, swap in the updated project (keeping the student details from the list)
   function replaceProject(updated) {
