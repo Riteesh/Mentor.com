@@ -18,7 +18,12 @@ const BCRYPT_ROUNDS = 10;
 
 const app = express();
 
-app.use(cors());
+// Once deployed, only the frontend's address (FRONTEND_URL) may call the API; locally any address can
+const allowedOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
 app.use(express.json());
 
 // Health check
